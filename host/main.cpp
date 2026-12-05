@@ -116,7 +116,8 @@ int usage() {
                  "              [--trace-iop] [--trace-iop-hle] [--frames-dir dir] [--frame-every n] [--frame-at n]...\n"
                  "              [--press frame:button[+button][:frames]]... [--window] [--fullscreen]\n"
                  "              [--save-state frame:file] [--load-state file|newest] [--quick-dir dir] [--widescreen] [--patches file]\n"
-                 "              [--record file] [--no-record] [--replay file [--replay-continue]] [--rtc seconds] [--game-dir dir]\n");
+                 "              [--record file] [--no-record] [--replay file [--replay-continue]] [--rtc seconds] [--game-dir dir]\n"
+                 "              [--scale 1..4] [--texture-dir dir] [--dump-textures [dir]]\n");
     return 2;
 }
 
@@ -815,6 +816,23 @@ int main(int argc, char **argv) {
         else if (a == "--misses" && i + 1 < argc) ps2::g_options.misses_path = argv[++i];
         else if (a == "--trace-syscalls") ps2::g_options.trace_syscalls = true;
         else if (a == "--widescreen") ps2::g_options.widescreen = true;
+        // The inner resolution (1..4 times the console's): the same switch the quick menu (F1) and keys.ini use, set before the
+        // graphics start. PS2_SCALE, when the user already set it, is overridden by this flag on purpose: the command line wins.
+        else if (a == "--scale" && i + 1 < argc) {
+            const int n = std::atoi(argv[++i]);
+            if (n < 1 || n > 4) return usage();
+            if (!ps2::os::set_env("PS2_SCALE", std::to_string(n))) return usage();
+        }
+        // A texture pack: the folder holding textures_index.tsv and the replacement .png files (PS2_TEX_OVERRIDE_DIR). Off when
+        // the folder has no index, which is what the graphics code does with a bad path anyway (it says so in the log).
+        else if (a == "--texture-dir" && i + 1 < argc) {
+            if (!ps2::os::set_env("PS2_TEX_OVERRIDE_DIR", argv[++i])) return usage();
+        }
+        // Write the textures the game draws to a folder, for making a pack (PS2_TEX_DUMP; the default folder is tex_dump).
+        else if (a == "--dump-textures") {
+            const std::string dir = (i + 1 < argc && argv[i + 1][0] != '-') ? argv[++i] : std::string("1");
+            if (!ps2::os::set_env("PS2_TEX_DUMP", dir)) return usage();
+        }
         else if (a == "--language" && i + 1 < argc) {
             // the language the console is set to, which multi-language discs (Urban Reign PAL: en fr de es it) show their text in
             ps2::g_options.language = language_number(argv[++i]);

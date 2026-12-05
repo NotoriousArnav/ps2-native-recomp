@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PS2 Native Recomp</title>
+<style>
+  :root {
+    --page: #060a14;
+    --panel: #0c1424;
+    --panel-2: #0f1a2e;
+    --line: #1d2c46;
+    --ink: #e8f0fb;
+    --muted: #8fa3bf;
+    --accent: #4cc2ff;
+    --accent-2: #1f7fbf;
+    --good: #6ee7a8;
+    --warn: #ffcc66;
+    --danger: #ff6b7a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Ubuntu, sans-serif;
+    color: var(--ink);
+    background:
+      radial-gradient(1200px 700px at 15% -10%, #0d2242 0%, transparent 55%),
+      radial-gradient(900px 600px at 100% 0%, #101d36 0%, transparent 50%),
+      var(--page);
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 22px 60px; }
+  header { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 22px; }
+  header h1 { margin: 0; font-size: 26px; letter-spacing: .2px; }
+  header h1 span { color: var(--accent); }
+  header p { margin: 0; color: var(--muted); font-size: 13.5px; }
+  .layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 22px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .panel {
+    background: linear-gradient(180deg, var(--panel), var(--panel-2));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 18px;
+    box-shadow: 0 18px 50px rgba(0,0,0,.35);
+  }
+  .panel h2 { margin: 0 0 4px; font-size: 16px; }
+  .panel .sub { margin: 0 0 16px; color: var(--muted); font-size: 12.5px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11.5px; border: 1px solid var(--line); color: var(--muted); }
+  .badge.good { color: var(--good); border-color: #1d5c40; background: #0b2419; }
+  .badge.warn { color: var(--warn); border-color: #5c4a1d; background: #241f0b; }
+  .badge.bad { color: var(--danger); border-color: #5c1d27; background: #240b10; }
+
+  .games { display: flex; flex-direction: column; gap: 10px; }
+  .game {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: rgba(255,255,255,.015);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px 14px;
+    align-items: center;
+  }
+  .game:hover { border-color: #2b4d78; }
+  .game .name { font-size: 15.5px; font-weight: 650; }
+  .game .meta { color: var(--muted); font-size: 12px; margin-top: 3px; word-break: break-all; }
+  .game .chips { margin-top: 7px; display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: #10233d; color: #9fd4ff; border: 1px solid #1b3a5f; }
+  .game .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .empty { color: var(--muted); text-align: center; padding: 26px 10px; border: 1px dashed var(--line); border-radius: 12px; }
+
+  button, .btn {
+    font: inherit; font-size: 13.5px; cursor: pointer;
+    border-radius: 10px; border: 1px solid var(--line);
+    background: #101c30; color: var(--ink);
+    padding: 9px 14px; transition: .15s ease;
+  }
+  button:hover { border-color: #2f5686; background: #14233b; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: linear-gradient(180deg, #2aa5e8, #1877b5); border-color: #2aa5e8; color: #04121e; font-weight: 700; }
+  button.primary:hover { filter: brightness(1.08); }
+  button.ghost { background: transparent; }
+  button.small { padding: 6px 10px; font-size: 12.5px; }
+  button.danger { color: var(--danger); border-color: #47202a; }
+
+  label.field { display: block; margin-bottom: 13px; }
+  label.field > span { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 6px; }
+  input[type=text], select {
+    width: 100%; font: inherit; font-size: 14px; color: var(--ink);
+    background: #08111f; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+  }
+  input[type=text]:focus, select:focus { outline: 2px solid #1d4c74; border-color: #2b6091; }
+  .row { display: flex; gap: 8px; }
+  .row > input, .row > select { flex: 1; }
+  .check { display: flex; align-items: center; gap: 9px; font-size: 13.5px; margin: 4px 0 16px; cursor: pointer; }
+  .check input { width: 17px; height: 17px; accent-color: var(--accent); }
+  .hint { color: var(--muted); font-size: 12px; margin: -6px 0 14px; }
+
+  .log {
+    margin-top: 16px; background: #050b14; border: 1px solid var(--line); border-radius: 10px;
+    font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #a9c6e6; height: 260px; overflow: auto; padding: 10px 12px; white-space: pre-wrap; word-break: break-word;
+  }
+  .log .cmd { color: #6ea8d8; }
+  .log .err { color: var(--danger); }
+  .log .ok { color: var(--good); }
+  .log:empty::before { content: "Build output appears here."; color: #4d6a8c; }
+
+  dialog {
+    border: 1px solid var(--line); border-radius: 16px; padding: 0; color: var(--ink);
+    background: linear-gradient(180deg, #0c1526, #0a1220); width: min(560px, 94vw);
+    box-shadow: 0 30px 90px rgba(0,0,0,.6);
+  }
+  dialog::backdrop { background: rgba(2,6,12,.72); backdrop-filter: blur(3px); }
+  .modal-head { padding: 16px 20px 0; }
+  .modal-head h3 { margin: 0 0 3px; font-size: 17px; }
+  .modal-head p { margin: 0; color: var(--muted); font-size: 12.5px; }
+  .modal-body { padding: 18px 20px 4px; }
+  .modal-foot { padding: 12px 20px 18px; display: flex; gap: 10px; justify-content: flex-end; }
+  .browser { height: 300px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: #060d18; }
+  .browser .item { display: flex; gap: 10px; align-items: center; padding: 8px 12px; cursor: pointer; border-bottom: 1px solid #0e1a2c; font-size: 13px; }
+  .browser .item:hover { background: #0d1a2c; }
+  .browser .item .ico { width: 18px; text-align: center; color: var(--accent); }
+  .browser .item .sz { margin-left: auto; color: var(--muted); font-size: 11.5px; }
+  .browser .path { padding: 8px 12px; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #060d18; word-break: break-all; }
+  .toast { position: fixed; right: 20px; bottom: 20px; background: #0e2036; border: 1px solid #2b5686; color: var(--ink); padding: 11px 15px; border-radius: 10px; font-size: 13.5px; opacity: 0; transform: translateY(8px); transition: .2s; pointer-events: none; max-width: 420px; }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.err { border-color: #6b2633; background: #2a1016; color: #ffc3ca; }
+  .steps { display: grid; grid-template-columns: 1fr; gap: 6px; margin-top: 12px; }
+  .step { display: flex; gap: 10px; align-items: center; font-size: 12.5px; color: var(--muted); }
+  .step b { color: var(--ink); font-weight: 600; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 8px var(--accent); flex: none; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>PS2 <span>Native</span> Recomp</h1>
+    <p>Turn a disc you own into a native PC program, then play it with the settings you want.</p>
+    <span id="tools" class="badge">checking build tools…</span>
+  </header>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>Your games</h2>
+      <p class="sub">Built games live in <code>build/native-&lt;name&gt;/</code>. Play opens the game in its own window.</p>
+      <div id="games" class="games"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Add a game</h2>
+      <p class="sub">Choose the <code>.iso</code>/<code>.bin</code>/<code>.chd</code> you ripped from your own disc.</p>
+      <label class="field"><span>Name</span>
+        <input id="name" type="text" placeholder="DownhillDomination" autocomplete="off">
+      </label>
+      <label class="field"><span>Disc image</span>
+        <div class="row">
+          <input id="image" type="text" placeholder="/path/to/game.iso" autocomplete="off">
+          <button id="browseDisc" class="small" type="button">Browse…</button>
+        </div>
+      </label>
+      <label class="field"><span>Resolution</span>
+        <select id="scaleBuild">
+          <option value="1">1x — the console's own (480p)</option>
+          <option value="2" selected>2x — sharper (720p)</option>
+          <option value="3">3x — 1080p</option>
+          <option value="4">4x — 4K</option>
+        </select>
+      </label>
+      <label class="check"><input id="widescreenBuild" type="checkbox"> Build and play in 16:9 (widescreen)</label>
+      <p class="hint" id="buildHint">The first build downloads the free build tools (about 300 MB) and takes 5–30 minutes.</p>
+      <button id="build" class="primary" style="width:100%">Build game</button>
+      <div id="log" class="log"></div>
+
+      <div class="steps">
+        <div class="step"><span class="dot"></span><span><b>Resolution</b> is set per game after the build, or live with <b>F1</b> in the game window.</span></div>
+        <div class="step"><span class="dot"></span><span><b>Texture packs</b> go in a folder with a <code>textures_index.tsv</code> beside the replacement images.</span></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Settings -->
+<dialog id="settings">
+  <div class="modal-head">
+    <h3 id="settingsTitle">Play settings</h3>
+    <p>These apply the next time you press Play; they do not rebuild the game.</p>
+  </div>
+  <div class="modal-body">
+    <label class="field"><span>Inner resolution</span>
+      <select id="scale">
+        <option value="1">1x — the console's own (480p)</option>
+        <option value="2">2x — sharper (720p)</option>
+        <option value="3">3x — 1080p</option>
+        <option value="4">4x — 4K</option>
+      </select>
+    </label>
+    <label class="check"><input id="widescreen" type="checkbox"> Widescreen (16:9)</label>
+    <label class="field"><span>Texture pack folder (optional)</span>
+      <div class="row">
+        <input id="textures" type="text" placeholder="games/MyGame/assets_unpacked" autocomplete="off">
+        <button id="browseTextures" class="small" type="button">Browse…</button>
+      </div>
+    </label>
+    <p class="hint">A pack is a folder holding <code>textures_index.tsv</code> and the replacement <code>.png</code> files. Leave it empty for the disc's own textures.</p>
+  </div>
+  <div class="modal-foot">
+    <button id="settingsCancel" class="ghost" type="button">Cancel</button>
+    <button id="settingsSave" class="primary" type="button">Save</button>
+  </div>
+</dialog>
+
+<!-- File / folder browser -->
+<dialog id="browser">
+  <div class="modal-head">
+    <h3 id="browserTitle">Choose a disc image</h3>
+    <p id="browserSub">Folders open; a disc image is picked.</p>
+  </div>
+  <div class="modal-body">
+    <div class="browser" id="browserBody"><div class="path">…</div></div>
+  </div>
+  <div class="modal-foot">
+    <button id="browserUp" class="ghost" type="button">Up</button>
+    <button id="browserPickFolder" class="ghost" type="button">Use this folder</button>
+    <button id="browserCancel" class="ghost" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let state = { games: [], discs: [] };
+let settingsGame = null;
+let browserMode = "file";        // "file" for a disc, "folder" for a texture pack
+let browserTarget = "image";     // which input receives the choice
+let browserPath = "";
+
+function toast(text, isError) {
+  const el = $("toast");
+  el.textContent = text;
+  el.className = "toast show" + (isError ? " err" : "");
+  clearTimeout(el._t);
+  el._t = setTimeout(() => { el.className = "toast"; }, 4200);
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || (path + " failed"));
+  return data;
+}
+
+function chips(game) {
+  const out = [];
+  if (game.scale) out.push(game.scale + "x resolution");
+  if (String(game.widescreen) === "1") out.push("Widescreen");
+  if (game.textures) out.push("Texture pack");
+  if (String(game.patches || "").trim()) out.push("Patches");
+  return out.map((c) => `<span class="chip">${escapeHtml(c)}</span>`).join("");
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function render() {
+  const games = state.games || [];
+  $("tools").textContent = state.toolsReady ? "build tools ready" : "build tools download on first build";
+  $("tools").className = "badge " + (state.toolsReady ? "good" : "warn");
+  if (!games.length) {
+    $("games").innerHTML = `<div class="empty">Nothing built yet. Add your disc image on the right; the game appears here when it is ready.</div>`;
+    return;
+  }
+  $("games").innerHTML = games.map((game) => `
+    <div class="game">
+      <div>
+        <div class="name">${escapeHtml(game.name)}</div>
+        <div class="meta">${escapeHtml(game.disc || game.source || "")}</div>
+        <div class="chips">${game.built ? '<span class="badge good">Ready</span>' : '<span class="badge bad">Not built</span>'} ${chips(game)}</div>
+      </div>
+      <div class="actions">
+        <button class="primary small" data-play="${escapeHtml(game.name)}" ${game.built ? "" : "disabled"}>Play</button>
+        <button class="small" data-settings="${escapeHtml(game.name)}">Settings</button>
+        <button class="small ghost" data-dump="${escapeHtml(game.name)}" title="Run the game once and write the textures it draws to its folder">Dump textures</button>
+        <button class="small danger ghost" data-remove="${escapeHtml(game.name)}" title="Remove the built program and this game's record; the disc copy and saves stay">Remove</button>
+      </div>
+    </div>`).join("");
+}
+
+async function refresh() {
+  try {
+    state = await api("/api/state");
+    render();
+  } catch (error) {
+    toast(error.message, true);
+  }
+}
+
+$("games").addEventListener("click", async (event) => {
+  const play = event.target.closest("[data-play]");
+  const settings = event.target.closest("[data-settings]");
+  const dump = event.target.closest("[data-dump]");
+  const remove = event.target.closest("[data-remove]");
+  if (play) {
+    try { await api("/api/play", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: play.dataset.play }) }); toast("Starting " + play.dataset.play + "…"); }
+    catch (error) { toast(error.message, true); }
+  } else if (settings) {
+    openSettings(settings.dataset.settings);
+  } else if (dump) {
+    try { await api("/api/play", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: dump.dataset.dump, dumpTextures: true }) }); toast("Playing with texture dumping; files go to the game folder/tex_dump"); }
+    catch (error) { toast(error.message, true); }
+  } else if (remove) {
+    if (!confirm(`Remove the built program and the settings of ${remove.dataset.remove}? The disc copy and memory card stay.`)) return;
+    try { await api("/api/remove", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: remove.dataset.remove }) }); refresh(); }
+    catch (error) { toast(error.message, true); }
+  }
+});
+
+function openSettings(name) {
+  settingsGame = name;
+  const game = state.games.find((g) => g.name === name) || {};
+  $("settingsTitle").textContent = "Play settings — " + name;
+  $("scale").value = String(game.scale || "1");
+  $("widescreen").checked = String(game.widescreen) === "1";
+  $("textures").value = game.textures || "";
+  $("settings").showModal();
+}
+
+$("settingsCancel").addEventListener("click", () => $("settings").close());
+$("settingsSave").addEventListener("click", async () => {
+  try {
+    await api("/api/settings", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: settingsGame, scale: $("scale").value, widescreen: $("widescreen").checked, textures: $("textures").value.trim() })
+    });
+    $("settings").close();
+    toast("Saved. Press Play to use it.");
+    refresh();
+  } catch (error) { toast(error.message, true); }
+});
+
+// --- browsing -------------------------------------------------------------------------------------------------------
+function openBrowser(mode, target) {
+  browserMode = mode;
+  browserTarget = target;
+  $("browserTitle").textContent = mode === "folder" ? "Choose a folder" : "Choose a disc image";
+  $("browserSub").textContent = mode === "folder" ? "Open folders, then press “Use this folder”." : "Open folders, then click a disc image.";
+  $("browserPickFolder").style.display = mode === "folder" ? "" : "none";
+  const start = mode === "folder" ? ($("textures").value.trim() || "") : ($("image").value.trim() || "");
+  browserPath = start && !start.includes("\n") ? start : "";
+  $("browser").showModal();
+  loadBrowser(browserPath);
+}
+
+async function loadBrowser(path) {
+  const body = $("browserBody");
+  body.innerHTML = `<div class="path">…</div>`;
+  try {
+    const data = await api("/api/fs?path=" + encodeURIComponent(path || ""));
+    browserPath = data.path;
+    const parts = [`<div class="path">${escapeHtml(data.path)}</div>`];
+    for (const dir of data.dirs || []) {
+      parts.push(`<div class="item" data-dir="${escapeHtml(dir.path)}"><span class="ico">▸</span><span>${escapeHtml(dir.name)}</span></div>`);
+    }
+    for (const file of data.files || []) {
+      parts.push(`<div class="item" data-file="${escapeHtml(file.path)}"><span class="ico">◉</span><span>${escapeHtml(file.name)}</span><span class="sz">${formatSize(file.size)}</span></div>`);
+    }
+    if (!(data.dirs || []).length && !(data.files || []).length) parts.push(`<div class="item">Nothing here.</div>`);
+    body.innerHTML = parts.join("");
+    body.querySelectorAll("[data-dir]").forEach((el) => el.addEventListener("click", () => loadBrowser(el.dataset.dir)));
+    body.querySelectorAll("[data-file]").forEach((el) => el.addEventListener("click", () => choosePath(el.dataset.file, "file")));
+  } catch (error) {
+    body.innerHTML = `<div class="item">${escapeHtml(error.message)}</div>`;
+  }
+}
+
+function formatSize(bytes) {
+  if (!bytes && bytes !== 0) return "";
+  const units = ["B", "KB", "MB", "GB"];
+  let n = bytes, i = 0;
+  while (n >= 1024 && i < units.length - 1) { n /= 1024; i++; }
+  return (i ? n.toFixed(1) : n) + " " + units[i];
+}
+
+function choosePath(path, kind) {
+  if (browserTarget === "image") {
+    $("image").value = path;
+    if (!$("name").value.trim()) {
+      const base = path.split(/[\\/]/).pop().replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9._-]+/g, "");
+      $("name").value = base.slice(0, 32);
+    }
+  } else if (browserTarget === "textures") {
+    $("textures").value = path;
+  }
+  $("browser").close();
+}
+
+$("browseDisc").addEventListener("click", () => openBrowser("file", "image"));
+$("browseTextures").addEventListener("click", () => openBrowser("folder", "textures"));
+$("browserCancel").addEventListener("click", () => $("browser").close());
+$("browserUp").addEventListener("click", () => loadBrowser(browserPath ? browserPath.replace(/[\\/][^\\/]*$/, "") : ""));
+$("browserPickFolder").addEventListener("click", () => choosePath(browserPath, "folder"));
+
+// --- building -------------------------------------------------------------------------------------------------------
+let polling = null;
+$("build").addEventListener("click", async () => {
+  const name = $("name").value.trim();
+  const image = $("image").value.trim();
+  if (!name || !image) { toast("Choose a name and a disc image.", true); return; }
+  $("log").textContent = "";
+  $("build").disabled = true;
+  try {
+    const { job } = await api("/api/build", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, image, widescreen: $("widescreenBuild").checked, scale: $("scaleBuild").value })
+    });
+    let from = 0;
+    polling = setInterval(async () => {
+      try {
+        const data = await api(`/api/job/${job}?from=${from}`);
+        from = data.next;
+        for (const line of data.lines) appendLog(line);
+        if (data.done) {
+          clearInterval(polling); polling = null;
+          $("build").disabled = false;
+          appendLog(data.ok ? "== done" : "== " + (data.error || "failed"));
+          if (data.ok) { toast("Built. Press Play."); refresh(); }
+          else toast(data.error || "The build failed; the log has the details.", true);
+        }
+      } catch (error) {
+        clearInterval(polling); polling = null; $("build").disabled = false; toast(error.message, true);
+      }
+    }, 700);
+  } catch (error) {
+    $("build").disabled = false;
+    toast(error.message, true);
+  }
+});
+
+function appendLog(line) {
+  const el = $("log");
+  const div = document.createElement("div");
+  div.textContent = line;
+  if (line.startsWith("$ ")) div.className = "cmd";
+  else if (/^== built/.test(line) || /^== done/.test(line)) div.className = "ok";
+  else if (/error|failed|cannot|not found/i.test(line)) div.className = "err";
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+}
+
+$("image").addEventListener("change", () => {
+  const path = $("image").value.trim();
+  if (path && !$("name").value.trim()) {
+    const base = path.split(/[\\/]/).pop().replace(/\.[^.]+$/, "").replace(/[^A-Za-z0-9._-]+/g, "");
+    $("name").value = base.slice(0, 32);
+  }
+});
+
+refresh();
+setInterval(refresh, 15000);
+</script>
+</body>
+</html>

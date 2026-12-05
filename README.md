@@ -187,6 +187,12 @@ and fixes are welcome too, as issues, pull requests or by e-mail.
 
 ## Get started on Windows
 
+**With the launcher (Windows, Linux and macOS):** unpack the release zip and run `launcher\launch.cmd` on Windows or
+`./launcher/launch.sh` on Linux and macOS. It opens a page in your browser: add the disc image you own, press *Build*,
+then *Play*. Per-game *Settings* set the resolution (1x–4x), widescreen and a texture pack folder, and *Dump textures*
+writes the game's textures out so a pack can be made. The first build downloads the build tools. More:
+[docs/launcher.md](docs/launcher.md).
+
 **With the app** (nothing to install): on this page press *Code*, then *Download ZIP*. Unpack all of it into a short
 folder such as `C:\PS2Native` and double-click `Start.cmd` (Windows asks once whether to run it: press *Run*). Press
 *Add a game*, choose the disc image (an `.iso`, or a `.zip` or `.7z` that holds one), press *Build*, then *Play*. The

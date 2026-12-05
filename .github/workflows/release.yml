@@ -1,0 +1,73 @@
+name: release
+
+# Packages the launcher and the sources into a zip people can download and run on their own PC.
+#
+# A release never contains a playable game: ps2run is built for one disc, from the disc the player owns, on their machine
+# (docs/launcher.md). The zip holds the launcher, the translator and the runtime; scripts/port.sh fetches the build tools on
+# first use. Game data (games/, build/, generated/, disc images, memory cards) is ignored by git and cannot be in the zip.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: check launcher and scripts
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python syntax
+        run: python -m py_compile launcher/app.py
+      - name: Shell syntax
+        run: bash -n launcher/launch.sh scripts/setup.sh scripts/port.sh scripts/runtime.sh
+
+  package:
+    name: package source zip
+    needs: check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the zip from the tracked files
+        run: |
+          git archive --format=zip --prefix=ps2-native-recomp/ -o ps2-native-recomp.zip HEAD
+          ls -lh ps2-native-recomp.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ps2-native-recomp
+          path: ps2-native-recomp.zip
+          if-no-files-found: error
+
+  release:
+    name: publish the release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ps2-native-recomp
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: ps2-native-recomp.zip
+          generate_release_notes: true
+          body: |
+            Download `ps2-native-recomp.zip`, extract it, then start the launcher:
+
+            - **Windows:** double-click `launcher\launch.cmd` (or `Start.cmd` for the older Windows app).
+            - **Linux / macOS:** run `./launcher/launch.sh`.
+
+            Use a disc image you ripped from a disc you own. The first build downloads the free build tools and takes
+            5–30 minutes; the game is then built for your PC. A `ps2run` is one game, so add each disc you own.
+
+            Resolution (1x–4x), widescreen and texture packs are in the launcher's per-game **Settings**, and the in-game
+            **F1** menu changes resolution live. Nothing is uploaded.
